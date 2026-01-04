@@ -1,0 +1,17 @@
+{
+  "keyword": "論理削除",
+  "doc1_result": {
+    "doc_id": 9,
+    "filename": "# ユーザー管理機能 設計書.md",
+    "found": true,
+    "extracted_content": "以下が「論理削除」に関連する部分です：\n\n---\n\n## 1. 機能概要\n\nユーザー管理機能は、以下の機能を提供する。\n\n- ユーザー登録\n- ログイン認証\n- ユーザー情報の参照・更新\n- 論理削除による退会処理\n\n---\n\n## 5. 退会処理（論理削除）\n\n### 5.1 処理概要\n\n退会処理では、ユーザーデータを物理削除せず、論理削除とする。\n論理削除フラグをONにすることで、システム上は無効なユーザーとして扱う。\n\n### 5.2 論理削除後の挙動\n\n論理削除されたユーザーは、以下の制御を受ける。\n\n- ログイン不可\n- ユーザー一覧には表示しない\n- 管理者画面では参照可能"
+  },
+  "doc2_result": {
+    "doc_id": 10,
+    "filename": "# ユーザー管理 テーブル定義書.md",
+    "found": false,
+    "extracted_content": "見つかりませんでした"
+  },
+  "difference_analysis": "## 差分の要約\n\n設計書では論理削除による退会処理が明確に定義されているが、テーブル定義書には論理削除に関する記述が一切存在しない。この不整合により、実装時にデータベース設計と機能設計の間で齟齬が生じる重大なリスクがある。\n\n## # ユーザー管理 テーブル定義書.mdへの修正提案\n\n### 修正項目1: 論理削除フラグカラムの追加\n**usersテーブル（または該当するユーザーテーブル）に以下のカラムを追加：**\n```sql\ndeleted_flag    BOOLEAN     NOT NULL DEFAULT FALSE  COMMENT '論理削除フラグ（0:有効, 1:削除済み）'\ndeleted_at      TIMESTAMP   NULL                    COMMENT '論理削除日時'\ndeleted_by      BIGINT      NULL                    COMMENT '削除実行者のユーザーID'\n```\n\n### 修正項目2: インデックスの追加\n**論理削除を考慮したパフォーマンス最適化のため、以下の複合インデックスを追加：**\n```sql\nINDEX idx_users_deleted_flag (deleted_flag, created_at)\nINDEX idx_users_login (email, deleted_flag)  -- ログイン処理用\n```\n\n### 修正項目3: テーブル定義の制約事項追記\n**テーブル定義書の備考欄または制約事項セクションに以下を追記：**\n- 物理削除は原則禁止とし、deleted_flag = TRUE による論理削除を行う\n- ユニーク制約がある場合は、deleted_flagを含めた複合ユニーク制約に変更する必要がある\n  例：`UNIQUE KEY uk_email (email, deleted_flag)`\n\n## 新規追加すべき内容\n\n### 1. 論理削除の運用ルール定義\n```markdown\n### 論理削除の運用ルール\n- 退会処理実行時：deleted_flag = TRUE, deleted_at = 現在時刻を設定\n- 論理削除されたレコードは SELECT 時に WHERE deleted_flag = FALSE で除外\n- 管理者用クエリでは deleted_flag の条件を外して全件取得可能\n```\n\n### 2. 関連テーブルへの影響定義\n```markdown\n### 関連テーブルの論理削除対応\n- user_sessions テーブル：ユーザー論理削除時に関連セッションも無効化\n- user_profiles テーブル：カスケード論理削除の実装が必要\n- user_logs テーブル：監査ログとして保持（論理削除の影響を受けない）\n```\n\n### 3. データ保持期間の定義\n```markdown\n### 論理削除データの保持期間\n- 論理削除後のデータ保持期間：3年間\n- 保持期間経過後の物理削除バッチ処理の実装を検討\n- GDPR等の法規制に準拠した削除ポリシーの策定が必要\n```\n\n## 業務への影響と注意点\n\n### 実装への影響\n1. **既存クエリの修正必須**\n   - 全てのSELECT文に `WHERE deleted_flag = FALSE` の条件追加が必要\n   - ORMを使用している場合は、デフォルトスコープの設定が必要\n\n2. **パフォーマンスへの考慮**\n   - 論理削除レコードの蓄積によるテーブル肥大化への対策\n   - 定期的なアーカイ",
+  "has_difference": true
+}
